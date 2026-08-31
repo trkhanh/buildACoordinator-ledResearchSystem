@@ -1,0 +1,6 @@
+.env
+__pycache__/
+*.pyc
+delegation_log*.json
+.venv/
+.claude/
