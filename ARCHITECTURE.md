@@ -313,6 +313,30 @@ flowchart TD
 - Agent scopes are non-overlapping by prompt design (each prompt explicitly excludes the other domains).
 - Gap detection runs twice: once deterministically (missing/failed agents) before synthesis, once via LLM review (weak/unsupported/contradictory claims) after synthesis — with exactly one re-synthesis pass.
 
+## Known Limitations / Potential for Improvement
+
+- **No correctness/truth verification, only coherence and completeness checking.**
+  Neither coverage check ever verifies a claim against external ground truth. Check #1
+  (`find_missing_area_gaps`) only confirms `findings` is non-empty per agent. Check #2
+  (`review_draft_for_gaps`) grades the synthesized draft's internal consistency and
+  checklist coverage — it never fetches, cross-checks, or fact-verifies anything outside
+  the draft text itself. `confidence` is self-reported by the same LLM call that produced
+  the findings, with nothing independent scoring it. `sources` accepts free-text
+  "reasoning basis" (`prompts.py` schema comment) rather than a verifiable citation, so
+  it can't be checked either. Net effect: a confidently wrong but internally consistent
+  and checklist-complete report passes every gate in this system undetected. Closing this
+  gap would require real citations (URLs) plus a verification step (retrieval-backed
+  fact-check or human review) — neither exists today.
+- **The re-synthesis cap is hardcoded, not critic-governed.** `review_draft_for_gaps` runs
+  exactly once; the revised draft is never re-reviewed. If the second draft still has gaps,
+  nothing catches it — the "stop" decision is a fixed one-iteration cap in `coordinate()`,
+  not a loop that continues until the critic is satisfied (see §6 State Diagram — no edge
+  returns from `ReSynthesizing`/`Done` to `ReviewingDraft`).
+- **`review_draft_for_gaps` fails silently.** Any exception — including a network error or
+  a malformed reviewer response, not just "no gaps found" — is swallowed by a bare
+  `except Exception: return []` (`coordinator.py`). A crashed reviewer is indistinguishable
+  from a clean report in the log and the final output.
+
 ## What a new developer needs from each diagram
 
 | Task | Start with |
